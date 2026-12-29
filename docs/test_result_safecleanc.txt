@@ -1,0 +1,84 @@
+====================================================================
+SafeCleanC (Tauri 2.0 + React 19) 테스트 및 성능·안전 검증 리포트
+====================================================================
+검증 일시: 2026-12-29
+워크스페이스: K:\Antigravity_Projects\gitbase\jjdocs
+타겟 빌드: x86_64-pc-windows-gnu (w64devkit)
+
+1. 프론트엔드 검증 (TypeScript / Vitest / Vite Build)
+--------------------------------------------------------------------
+- npx tsc --noEmit     : PASS (오류 0건)
+- npm run test:run     : PASS (3/3 통과, 213ms)
+  * format utilities > formats bytes cleanly across units
+  * filterAndSortItems > filters by tier and query
+  * filterAndSortItems > sorts by size_desc, safety_asc, and oldest_first
+- npm run build        : PASS (1.98s)
+  * dist/assets/filterWorker-*.js : 1.45 kB (전용 ES Web Worker 분리 번들)
+  * dist/assets/index-*.css       : 19.31 kB (gzip 4.25 kB)
+  * dist/assets/index-*.js        : 340.24 kB (gzip 101.61 kB)
+
+2. Rust 백엔드 단위 테스트 (cargo test)
+--------------------------------------------------------------------
+- 실행 결과: PASS (7/7 통과, 0.03s)
+  * analyzer::context::tests::parses_pyvenv_cfg_home                     ... ok
+  * analyzer::context::tests::parses_rustup_default_toolchain            ... ok
+  * analyzer::context::tests::inspects_synthetic_workspace_project       ... ok
+  * cleaner::guard::tests::blocks_critical_os_and_protected_paths        ... ok
+  * cleaner::guard::tests::allows_known_safe_caches                      ... ok
+  * cleaner::quarantine::tests::quarantine_restore_and_purge_roundtrip   ... ok
+  * cleaner::relocate::tests::computes_snapshot_growth_and_shrink_diff   ... ok
+
+3. 실제 PC 읽기 전용 진단 스모크 테스트 (live_readonly_smoke)
+--------------------------------------------------------------------
+- 실행 결과: PASS (실제 파일 변경/삭제 0건, 100% 읽기 전용)
+- 감지 하드웨어: AMD Ryzen 5 7500F / NVIDIA GeForce RTX 4070 Ti / RAM 31.7 GB
+- 감지 Pagefile: C:\pagefile.sys (15.25 GB) / K:\pagefile.sys (48.00 GB)
+- 감지 워크스페이스 프로젝트: 25개
+- 자동 보호 잠금 검증(Protected Paths):
+  * C:\Users\simja\AppData\Local\Programs\Python\Python311 (ai-toolkit LoRA venv)
+  * C:\Users\simja\AppData\Roaming\uv\python\cpython-3.12.11-windows-x86_64-none (comfy3 venv)
+  * C:\Users\simja\.rustup\toolchains\stable-x86_64-pc-windows-gnu (활성 Tauri 툴체인)
+  * C:\Users\simja\.cargo\w64devkit (활성 Tauri GNU 링커)
+  * C:\Users\simja\AppData\Local\Android\Sdk (Android/Gradle 프로젝트 8개)
+- 내장 규칙 항목 감지: 40개 항목
+  * [Safe] NVIDIA DXCache (12.15 GB), uv\cache (6.35 GB), Ubisoft\patch (3.92 GB),
+    npm-cache (3.22 GB), *-updater 9종 (2.94 GB), electron/electron-builder (1.28 GB),
+    .nuget (0.86 GB), Chrome Cache/Code Cache 4종 (0.82 GB), Dependencies (0.50 GB) 등
+  * [Relocate] C:\pagefile.sys (15.25 GB), .gradle (4.53 GB), C:\Windows\WinSxS (DISM)
+  * [Review] Roaming\Python\Python310+Library (6.34 GB), Roblox 부분 캐시/구버전 (3.08 GB),
+    Google\DriveFS (3.01 GB), .gemini\antigravity-ide (1.92 GB), rustup msvc (1.30 GB),
+    .cargo\registry (1.07 GB)
+  * [Protected] Android SDK (3.36 GB), rustup gnu (2.10 GB), Python311 (1.35 GB),
+    w64devkit (0.71 GB), uv cpython 3.12 (0.06 GB)
+
+4. Tauri 2 릴리스 빌드 (npx tauri build --no-bundle)
+--------------------------------------------------------------------
+- 실행 결과: PASS (3m 04s)
+- 산출물: K:\Antigravity_Projects\gitbase\jjdocs\app\src-tauri\target\x86_64-pc-windows-gnu\release\safecleanc.exe (21.5 MB)
+
+5. 성능 및 코드 품질 감사 (글로벌 규칙 준수 체크)
+--------------------------------------------------------------------
+- Zero-Blur UI 감사 (app/src 전체 grep) : PASS (backdrop-blur / filter:blur 0건)
+- 900줄 제한 감사 (전체 .rs/.ts/.tsx/.css 43개 파일) : PASS (최대 795줄: rules.rs, 900줄 초과 0개)
+- 병렬 워커 & 메모이제이션 적용:
+  * Rust: rayon 멀티스레드 스캔 & 규칙 병렬 평가 + tokio::spawn_blocking 비블로킹 IPC
+  * WinSxS 10만+ OS 하드링크 재귀 스캔 병목 제거 (즉시 DISM 가이드 항목 반환으로 성능 개선)
+  * Frontend: 전용 Web Worker(filterWorker.ts) + @tanstack/react-virtual 가상 스크롤 + React.memo/useMemo
+- 안전성 확인: 테스트 과정에서 C:\ 실제 파일 및 사용자 레지스트리 변경 0건
+====================================================================
+
+====================================================================
+[2026-12-30 회귀 수정 & 재검증] 개별 체크박스 중복 토글 버그 수정
+====================================================================
+- 원인: ItemVirtualList.tsx 내 부모 div onClick + 자식 input onChange가 클릭 1회에 onToggle을 2회 호출 (false -> true -> false)
+- 수정: ItemVirtualList.tsx 단일 핸들러 role="checkbox" 버튼 + 다크 테마 체크 아이콘 교체, 행 높이 78px -> 84px 여유 보강
+- 회귀 테스트 추가:
+  * src/store/useCleanerStore.test.ts (개별 toggleSelect ON/OFF 독립 동작)
+  * src/components/ItemVirtualList.test.tsx (jsdom 단일 클릭 시 onToggle 정확히 1회 호출, onFocus 미호출)
+- 가드레일 갱신: important/UI_GUARDRAILS.md 신규 생성, APP_MAP.md 동기화
+- 검증 결과:
+  * npx tsc --noEmit   : PASS
+  * npm run test:run   : PASS (3 files, 5/5 tests passed)
+  * ZERO-BLUR AUDIT    : PASS (0건)
+  * npx tauri build    : PASS (35.87s, safecleanc.exe 최신 빌드 완료)
+====================================================================
