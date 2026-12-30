@@ -95,6 +95,27 @@ pub fn get_total_ram_bytes() -> u64 {
 }
 
 #[cfg(windows)]
+pub fn get_available_ram_bytes() -> u64 {
+    use std::mem::{size_of, zeroed};
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    unsafe {
+        let mut status: MEMORYSTATUSEX = zeroed();
+        status.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+        if GlobalMemoryStatusEx(&mut status) != 0 {
+            status.ullAvailPhys
+        } else {
+            0
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn get_available_ram_bytes() -> u64 {
+    0
+}
+
+#[cfg(windows)]
 fn read_reg_string(root: windows_sys::Win32::System::Registry::HKEY, subkey: &str, value: &str) -> Option<String> {
     use windows_sys::Win32::System::Registry::{
         RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, KEY_READ, REG_EXPAND_SZ, REG_SZ,
@@ -380,6 +401,57 @@ pub fn set_hkcu_env_var(name: &str, value: &str) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn set_hkcu_env_var(_name: &str, _value: &str) -> Result<(), String> {
     Err("Environment variable relocation is only supported on Windows".into())
+}
+
+#[cfg(windows)]
+pub fn delete_hkcu_env_var(name: &str) -> Result<(), String> {
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
+    };
+
+    let sub_w = to_wide_null("Environment");
+    let name_w = to_wide_null(name);
+    let mut hkey: HKEY = std::ptr::null_mut();
+
+    unsafe {
+        let open = RegOpenKeyExW(
+            HKEY_CURRENT_USER,
+            sub_w.as_ptr(),
+            0,
+            KEY_SET_VALUE,
+            &mut hkey,
+        );
+        if open != 0 {
+            return Err(format!("Failed to open HKCU\\Environment (code: {})", open));
+        }
+        let del = RegDeleteValueW(hkey, name_w.as_ptr());
+        RegCloseKey(hkey);
+        // ERROR_FILE_NOT_FOUND == 2 (already absent -> safe success)
+        if del != 0 && del != 2 {
+            return Err(format!("Failed to delete env var {} (code: {})", name, del));
+        }
+
+        let env_w = to_wide_null("Environment");
+        let mut _result: usize = 0;
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            0,
+            env_w.as_ptr() as isize,
+            SMTO_ABORTIFHUNG,
+            3000,
+            &mut _result,
+        );
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn delete_hkcu_env_var(_name: &str) -> Result<(), String> {
+    Err("Environment variable modification is only supported on Windows".into())
 }
 
 pub fn get_system_hardware_profile() -> SystemHardwareProfile {

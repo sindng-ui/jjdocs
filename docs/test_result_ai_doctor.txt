@@ -1,0 +1,67 @@
+========================================================================
+DevWorkstation Suite (SafeCleanC + AI Speed Doctor) 검증 및 보안·성능 리포트
+========================================================================
+검증 일시: 2026-12-30
+대상 경로: K:\Antigravity_Projects\gitbase\jjdocs
+타깃 빌드: x86_64-pc-windows-gnu (w64devkit) + Tauri 2 + React 19 Zero-Blur
+
+------------------------------------------------------------------------
+1. 빌드 · 타입 · 테스트 게이트 결과 (ALL PASS)
+------------------------------------------------------------------------
+[PASS] TypeScript 타입 검사 (cd app && npm run typecheck)
+       - 0 errors
+
+[PASS] Frontend Vitest 단위/회귀 테스트 (cd app && npm run test:run)
+       - 6 test files passed, 10 tests passed (0 failed)
+         * src/registry/toolRegistry.test.ts (1) — 멀티 도구 레지스트리 & 확장 슬롯
+         * src/utils/doctorLogic.test.ts (3) — Minifilter 필터, 실시간 범인 집계, 기준선 Diff
+         * src/modules/ai-doctor/AiAdvisorPanel.test.tsx (1) — 기본 ON 마스킹 & 단일 핸들러 체크박스
+         * src/utils/format.test.ts (3) — 기존 SafeCleanC 포맷터 회귀
+         * src/store/useCleanerStore.test.ts (1) — 기존 SafeCleanC 토글 회귀
+         * src/components/ItemVirtualList.test.tsx (1) — 기존 SafeCleanC 체크박스 회귀
+
+[PASS] 2단계 APP_MAP 무결성 검증 (cd app && npm run check:map)
+       - Root hub (APP_MAP.md <= 120 lines & <= 12KB) + 3 domain maps (<= 150 lines & <= 30KB)
+       - Covering 75 source files: 0 broken links, 0 missing, 0 ghost, 0 duplicate
+
+[PASS] Vite 프로덕션 번들 (cd app && npm run build)
+       - dist/assets/filterWorker-*.js (1.45 kB)
+       - dist/assets/doctorWorker-*.js (1.74 kB)
+       - dist/assets/index-*.css (23.35 kB)
+       - dist/assets/index-*.js (416.00 kB)
+
+[PASS] Rust 단위 테스트 + 실시간 Windows 읽기 전용 스모크 (cd app/src-tauri && cargo test)
+       - Unit tests: 22 passed, 0 failed
+         * x64 SYSTEM_PROCESS_INFORMATION 256-byte Windows ABI 오프셋 검증
+         * NtQuerySystemInformation(5) 실시간 현재 PID & WorkingSetSize 조회 검증
+         * 명령어 인젝션 셸 메타문자(& | ; % $ 등) 차단 검증
+         * 비밀키(sk-*, ghp_*, Bearer, 프록시 user:pass@) 강제 스크러빙 검증
+         * 사설 IP / 프록시 호스트 PII 마스킹 검증
+         * RAII TempBenchDir 자동 정리 검증
+         * 기존 SafeCleanC guard / quarantine / relocate / context 회귀 검증
+       - Integration smoke (tests/doctor_readonly_smoke.rs): 1 passed (실제 Windows 환경 실측)
+
+[PASS] Tauri Windows 릴리스 바이너리 빌드 (cd app && npm run tauri:build)
+       - 산출물: app/src-tauri/target/x86_64-pc-windows-gnu/release/safecleanc.exe
+
+------------------------------------------------------------------------
+2. 기업 PC 보안 무결성 자가 점검 (ZERO SECURITY ISSUES)
+------------------------------------------------------------------------
+[PASS] 외부 신규 서드파티 의존성: 0건 (Cargo.toml / package.json 외부 패키지 미추가)
+[PASS] Strict CSP (app/src-tauri/tauri.conf.json):
+       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+        img-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost"
+[PASS] XSS/DOM 보안: dangerouslySetInnerHTML / innerHTML / eval / new Function = 0건
+[PASS] 셸 인젝션 방지: 모든 외부 프로세스 Command::new + CREATE_NO_WINDOW + AI CLI stdin 전용 전달
+[PASS] 보안 에이전트 무결성: 백신·EDR·DRM·DLP·프록시 종료/우회 0건, HKLM 쓰기 0건, TLS 검증 우회 0건
+[PASS] 민감정보 보호: 허용목록 환경변수만 조회 + 프록시 자격증명 메모리 적재 전 제거 + 강제 비밀키 스크러빙 + 기본 ON PII 마스킹
+[PASS] 원복 & 감사: HKCU 자가 가속 JSONL 감사 로그 + 1클릭 롤백, .claudeignore 등 .bak 백업
+
+------------------------------------------------------------------------
+3. 성능 & 코드 품질 재점검
+------------------------------------------------------------------------
+[PASS] Zero-Blur UI: backdrop-blur / backdrop-filter / filter: blur / blur-* = 0건
+[PASS] 멀티 워커: Rust tokio/rayon 병렬 프로브 + Frontend filterWorker.ts & doctorWorker.ts
+[PASS] 가상화 & 메모이제이션: @tanstack/react-virtual (Minifilter/실시간 범인/클리너 목록) + React.memo / useMemo / useCallback
+[PASS] 파일 크기 900줄 미만 규칙: 전 소스 파일 900줄 미만 (최대 874줄, 위반 0건)
+========================================================================
