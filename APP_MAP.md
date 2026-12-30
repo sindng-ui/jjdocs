@@ -23,5 +23,5 @@ Windows 전용 **DevWorkstation Suite** (Tauri 2 + Rust `x86_64-pc-windows-gnu` 
 
 ## 4. 주요 문서 및 검증 리포트 (`docs/`, `important/`)
 - 가드레일: [important/UI_GUARDRAILS.md](important/UI_GUARDRAILS.md), [important/AI_DOCTOR_GUARDRAILS.md](important/AI_DOCTOR_GUARDRAILS.md)
-- 계획서·가이드: [docs/implementation_plan.md](docs/implementation_plan.md), [docs/implementation_plan_ai_doctor.md](docs/implementation_plan_ai_doctor.md), [docs/implementation_plan_github_release.md](docs/implementation_plan_github_release.md), [docs/c_drive_cleanup_guide.md](docs/c_drive_cleanup_guide.md)
+- 계획서·가이드: [docs/implementation_plan.md](docs/implementation_plan.md), [docs/implementation_plan_ai_doctor.md](docs/implementation_plan_ai_doctor.md), [docs/implementation_plan_github_release.md](docs/implementation_plan_github_release.md), [docs/performance_improvement_plan.md](docs/performance_improvement_plan.md), [docs/c_drive_cleanup_guide.md](docs/c_drive_cleanup_guide.md)
 - 검증·릴리즈 자동화: [docs/test_result_safecleanc.txt](docs/test_result_safecleanc.txt), [docs/test_result_ai_doctor.txt](docs/test_result_ai_doctor.txt), [app/scripts/check-map.mjs](app/scripts/check-map.mjs), [app/scripts/bump-version.mjs](app/scripts/bump-version.mjs), [.github/workflows/ci.yml](.github/workflows/ci.yml), [.github/workflows/release.yml](.github/workflows/release.yml)
